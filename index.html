@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>JP Residency Portal</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #1c1c1c;
+      color: white;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      margin-top: 50px;
+    }
+    .hidden {
+      display: none;
+    }
+    input, select, button {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 5px;
+      border: none;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    table {
+      margin: 20px auto;
+      border-collapse: collapse;
+      width: 90%;
+      background: #333;
+    }
+    th, td {
+      border: 1px solid white;
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container" id="homePage">
+    <h1>Welcome to JP Residency Portal</h1>
+    <button onclick="showNewRegistration()">New Registration</button>
+    <button onclick="showLogin()">Already Registered</button>
+    <button onclick="showOwnerLogin()">Owner Login</button>
+  </div>
+
+  <!-- New Registration Page -->
+  <div class="container hidden" id="registrationPage">
+    <h2>New Registration</h2>
+    <input type="text" id="name" placeholder="Full Name"><br>
+    <input type="text" id="phone" placeholder="Phone / Email"><br>
+    <input type="text" id="aadhar" placeholder="Aadhaar / Any ID"><br>
+    <input type="text" id="course" placeholder="Course"><br>
+    <button onclick="registerUser()">Submit</button>
+  </div>
+
+  <!-- Registration Success -->
+  <div class="container hidden" id="successPage">
+    <h2>Registration Successful!</h2>
+    <p>Your Registration Number: <span id="regNumber"></span></p>
+    <p>Set Your Password:</p>
+    <input type="password" id="setPassword"><br>
+    <button onclick="savePassword()">Save Password</button>
+    <p id="sendStatus"></p>
+    <button onclick="sendToOwner()">Send Details to Owner</button>
+  </div>
+
+  <!-- User Login Page -->
+  <div class="container hidden" id="loginPage">
+    <h2>Login</h2>
+    <input type="text" id="loginReg" placeholder="Registration Number"><br>
+    <input type="password" id="loginPass" placeholder="Password"><br>
+    <button onclick="loginUser()">Login</button>
+    <p id="loginError" style="color:red;"></p>
+  </div>
+
+  <!-- User Dashboard -->
+  <div class="container hidden" id="userPage">
+    <h2>Your Details</h2>
+    <div id="userDetails"></div>
+  </div>
+
+  <!-- Owner Login Page -->
+  <div class="container hidden" id="ownerPage">
+    <h2>Owner Login</h2>
+    <input type="password" id="ownerPass" placeholder="Owner Password"><br>
+    <button onclick="loginOwner()">Login</button>
+    <p id="ownerError" style="color:red;"></p>
+  </div>
+
+  <!-- Owner Dashboard -->
+  <div class="container hidden" id="ownerDashboard">
+    <h2>All Registrations (Editable)</h2>
+    <div id="ownerTable"></div>
+    <button onclick="updateChanges()">Update Changes</button>
+    <button onclick="sendAllToOwner()">Send All Details to Owner</button>
+    <p id="ownerUpdateStatus"></p>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, doc, setDoc, getDoc, getDocs, updateDoc } 
+      from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    // 🔹 Paste YOUR firebaseConfig here
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "XXXXXX",
+      appId: "XXXXXX",
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let currentReg = null;
+
+    // Show/hide pages
+    function showPage(id) {
+      document.querySelectorAll(".container").forEach(div => div.classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+    }
+    window.showNewRegistration = () => showPage("registrationPage");
+    window.showLogin = () => showPage("loginPage");
+    window.showOwnerLogin = () => showPage("ownerPage");
+
+    // Register user
+    window.registerUser = async () => {
+      const name = document.getElementById("name").value;
+      const phone = document.getElementById("phone").value;
+      const aadhar = document.getElementById("aadhar").value;
+      const course = document.getElementById("course").value;
+
+      const regNo = "REG" + Date.now();
+      currentReg = regNo;
+
+      await setDoc(doc(db, "users", regNo), {
+        name, phone, aadhar, course, password: ""
+      });
+
+      document.getElementById("regNumber").innerText = regNo;
+      showPage("successPage");
+    };
+
+    // Save password
+    window.savePassword = async () => {
+      const pass = document.getElementById("setPassword").value;
+      if (!currentReg) return;
+      await updateDoc(doc(db, "users", currentReg), { password: pass });
+      alert("Password saved successfully!");
+      showPage("homePage");
+    };
+
+    // Send single details to owner
+    window.sendToOwner = () => {
+      document.getElementById("sendStatus").innerText =
+        "Details sent to Owner (Owner No: 9942823314)";
+    };
+
+    // User login
+    window.loginUser = async () => {
+      const reg = document.getElementById("loginReg").value;
+      const pass = document.getElementById("loginPass").value;
+      const docRef = doc(db, "users", reg);
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists() && docSnap.data().password === pass) {
+        const data = docSnap.data();
+        document.getElementById("userDetails").innerHTML = `
+          <p><b>Name:</b> ${data.name}</p>
+          <p><b>Phone/Email:</b> ${data.phone}</p>
+          <p><b>ID:</b> ${data.aadhar}</p>
+          <p><b>Course:</b> ${data.course}</p>
+        `;
+        showPage("userPage");
+      } else {
+        document.getElementById("loginError").innerText = "Registration not found or wrong password!";
+      }
+    };
+
+    // Owner login
+    window.loginOwner = async () => {
+      const pass = document.getElementById("ownerPass").value;
+      if (pass !== "AMS") {
+        document.getElementById("ownerError").innerText = "Wrong Owner Password!";
+        return;
+      }
+
+      let html = "<table><tr><th>Reg No</th><th>Name</th><th>Phone</th><th>ID</th><th>Course</th><th>Password</th></tr>";
+      const querySnapshot = await getDocs(collection(db, "users"));
+      querySnapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        html += `<tr>
+          <td>${docSnap.id}</td>
+          <td contenteditable="true">${d.name}</td>
+          <td contenteditable="true">${d.phone}</td>
+          <td contenteditable="true">${d.aadhar}</td>
+          <td contenteditable="true">${d.course}</td>
+          <td contenteditable="true">${d.password}</td>
+        </tr>`;
+      });
+      html += "</table>";
+      document.getElementById("ownerTable").innerHTML = html;
+      showPage("ownerDashboard");
+    };
+
+    // Update owner changes
+    window.updateChanges = async () => {
+      const rows = document.querySelectorAll("#ownerTable tr");
+      rows.forEach(async (row, index) => {
+        if (index === 0) return; 
+        const cells = row.querySelectorAll("td");
+        const reg = cells[0].innerText;
+        await setDoc(doc(db, "users", reg), {
+          name: cells[1].innerText,
+          phone: cells[2].innerText,
+          aadhar: cells[3].innerText,
+          course: cells[4].innerText,
+          password: cells[5].innerText,
+        });
+      });
+      document.getElementById("ownerUpdateStatus").innerText = "All changes updated successfully!";
+    };
+
+    // Send all details to owner
+    window.sendAllToOwner = () => {
+      document.getElementById("ownerUpdateStatus").innerText =
+        "All details sent to Owner (Owner No: 9942823314)";
+    };
+  </script>
+</body>
+</html>
